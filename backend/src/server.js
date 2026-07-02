@@ -3,8 +3,10 @@ const cors = require("cors");
 
 require("dotenv").config();
 
-const app = express();
+const db = require("./database/db");
+const monitorRoutes = require("./routes/monitorRoutes");
 
+const app = express();
 const PORT = process.env.PORT || 3001;
 
 app.use(
@@ -15,12 +17,27 @@ app.use(
 
 app.use(express.json());
 
-app.get("/api/health", (request, response) => {
-  return response.status(200).json({
-    success: true,
-    message: "API do MonitorFlow funcionando.",
-    timestamp: new Date().toISOString(),
-  });
+app.use("/api/monitors", monitorRoutes);
+
+app.get("/api/health", async (request, response) => {
+  try {
+    const result = await db.query("SELECT NOW() AS database_time");
+
+    return response.status(200).json({
+      success: true,
+      message: "API do MonitorFlow funcionando.",
+      database: "conectado",
+      databaseTime: result.rows[0].database_time,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error("Erro ao conectar no banco:", error);
+
+    return response.status(500).json({
+      success: false,
+      message: "Falha ao conectar ao banco de dados.",
+    });
+  }
 });
 
 app.use((request, response) => {
