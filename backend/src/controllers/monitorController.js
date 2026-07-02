@@ -1,4 +1,5 @@
 const db = require("../database/db");
+const monitorCheckService = require("../services/monitorCheckService");
 
 function parseMonitorId(id) {
   const monitorId = Number(id);
@@ -246,10 +247,59 @@ async function deleteMonitor(request, response) {
   }
 }
 
+async function checkMonitor(request, response) {
+  const monitorId = parseMonitorId(request.params.id);
+
+  if (!monitorId) {
+    return response.status(400).json({
+      success: false,
+      message: "Id do monitor invalido.",
+    });
+  }
+
+  try {
+    const monitorResult = await db.query("SELECT * FROM monitors WHERE id = $1", [
+      monitorId,
+    ]);
+
+    if (monitorResult.rows.length === 0) {
+      return response.status(404).json({
+        success: false,
+        message: "Monitor nao encontrado.",
+      });
+    }
+
+    const monitor = monitorResult.rows[0];
+
+    if (!monitor.is_active) {
+      return response.status(400).json({
+        success: false,
+        message: "Monitor inativo nao pode ser verificado.",
+      });
+    }
+
+    const check = await monitorCheckService.checkMonitor(monitor);
+
+    return response.status(200).json({
+      success: true,
+      message: "Verificacao do monitor concluida.",
+      data: check.result,
+    });
+  } catch (error) {
+    console.error("Erro ao verificar monitor:", error);
+
+    return response.status(500).json({
+      success: false,
+      message: "Falha ao verificar monitor.",
+    });
+  }
+}
+
 module.exports = {
   listMonitors,
   getMonitorById,
   createMonitor,
   updateMonitor,
   deleteMonitor,
+  checkMonitor,
 };

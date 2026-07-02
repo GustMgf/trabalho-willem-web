@@ -4,6 +4,7 @@ const cors = require("cors");
 require("dotenv").config();
 
 const db = require("./database/db");
+const eventRoutes = require("./routes/eventRoutes");
 const monitorRoutes = require("./routes/monitorRoutes");
 
 const app = express();
@@ -18,6 +19,7 @@ app.use(
 app.use(express.json());
 
 app.use("/api/monitors", monitorRoutes);
+app.use("/api/events", eventRoutes);
 
 app.get("/api/health", async (request, response) => {
   try {
