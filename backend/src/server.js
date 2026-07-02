@@ -6,6 +6,7 @@ require("dotenv").config();
 const db = require("./database/db");
 const eventRoutes = require("./routes/eventRoutes");
 const monitorRoutes = require("./routes/monitorRoutes");
+const recipientRoutes = require("./routes/recipientRoutes");
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -20,6 +21,7 @@ app.use(express.json());
 
 app.use("/api/monitors", monitorRoutes);
 app.use("/api/events", eventRoutes);
+app.use("/api/recipients", recipientRoutes);
 
 app.get("/api/health", async (request, response) => {
   try {
