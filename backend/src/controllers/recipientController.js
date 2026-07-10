@@ -42,7 +42,9 @@ async function listRecipients(request, response) {
         is_active,
         created_at
       FROM alert_recipients
+      WHERE user_id = $1
       ORDER BY name ASC`,
+      [request.user.id],
     );
 
     return response.status(200).json({
@@ -76,11 +78,17 @@ async function createRecipient(request, response) {
       `INSERT INTO alert_recipients (
         name,
         email,
+        user_id,
         is_active
       )
-      VALUES ($1, $2, $3)
+      VALUES ($1, $2, $3, $4)
       RETURNING id, name, email, is_active, created_at`,
-      [name.trim(), email.trim().toLowerCase(), isActive ?? true],
+      [
+        name.trim(),
+        email.trim().toLowerCase(),
+        request.user.id,
+        isActive ?? true,
+      ],
     );
 
     return response.status(201).json({
@@ -133,8 +141,15 @@ async function updateRecipient(request, response) {
         email = $2,
         is_active = $3
       WHERE id = $4
+        AND user_id = $5
       RETURNING id, name, email, is_active, created_at`,
-      [name.trim(), email.trim().toLowerCase(), isActive ?? true, recipientId],
+      [
+        name.trim(),
+        email.trim().toLowerCase(),
+        isActive ?? true,
+        recipientId,
+        request.user.id,
+      ],
     );
 
     if (result.rows.length === 0) {
@@ -177,8 +192,8 @@ async function deleteRecipient(request, response) {
 
   try {
     const result = await db.query(
-      "DELETE FROM alert_recipients WHERE id = $1 RETURNING id",
-      [recipientId],
+      "DELETE FROM alert_recipients WHERE id = $1 AND user_id = $2 RETURNING id",
+      [recipientId, request.user.id],
     );
 
     if (result.rows.length === 0) {

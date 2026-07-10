@@ -1,122 +1,136 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import { useEffect, useMemo, useState } from "react";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+
+import AppSidebar from "./components/AppSidebar";
+import Header from "./components/Header";
+import { useAuth } from "./hooks/useAuth";
+import AlertsPage from "./pages/AlertsPage";
+import DashboardPage from "./pages/DashboardPage";
+import HistoryPage from "./pages/HistoryPage";
+import HomePage from "./pages/HomePage";
+import LoginPage from "./pages/LoginPage";
+import MonitorsPage from "./pages/MonitorsPage";
+import NotFoundPage from "./pages/NotFoundPage";
+import RecipientsPage from "./pages/RecipientsPage";
+import RegisterPage from "./pages/RegisterPage";
+import api from "./services/api";
+
+const pageTitles = {
+  "/dashboard": "Visão Geral",
+  "/monitores": "Monitores",
+  "/historico": "Histórico",
+  "/alertas": "Alertas",
+  "/destinatarios": "Destinatários",
+};
 
 function App() {
-  const [count, setCount] = useState(0)
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { isAuthenticated, logout, user } = useAuth();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [apiConnected, setApiConnected] = useState(null);
+
+  const currentTitle = useMemo(
+    () => pageTitles[location.pathname] || "Página não encontrada",
+    [location.pathname],
+  );
+  const isDashboard = location.pathname === "/dashboard";
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setApiConnected(null);
+      return undefined;
+    }
+
+    let isCurrentRequest = true;
+    setApiConnected(null);
+
+    api
+      .get("/health")
+      .then(() => {
+        if (isCurrentRequest) {
+          setApiConnected(true);
+        }
+      })
+      .catch(() => {
+        if (isCurrentRequest) {
+          setApiConnected(false);
+        }
+      });
+
+    return () => {
+      isCurrentRequest = false;
+    };
+  }, [isAuthenticated, location.pathname, refreshKey]);
+
+  function handleRefresh() {
+    setRefreshKey((currentValue) => currentValue + 1);
+  }
+
+  function handleNavigate() {
+    setSidebarOpen(false);
+  }
+
+  function handleLogout() {
+    logout();
+    navigate("/", { replace: true });
+  }
+
+  function renderPanelPage(pageElement) {
+    if (!isAuthenticated) {
+      return <Navigate to="/login" state={{ from: location }} replace />;
+    }
+
+    return (
+      <div className="app-shell">
+        <AppSidebar
+          isOpen={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+          onNavigate={handleNavigate}
+        />
+
+        <div className="app-main">
+          <Header
+            title={currentTitle}
+            apiConnected={apiConnected}
+            isRefreshing={isRefreshing}
+            showRefresh={isDashboard}
+            onMenuClick={() => setSidebarOpen(true)}
+            onRefresh={handleRefresh}
+            onLogout={handleLogout}
+            user={user}
+          />
+
+          <main className="content-area">{pageElement}</main>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+    <Routes>
+      <Route path="/" element={<HomePage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/cadastro" element={<RegisterPage />} />
+      <Route
+        path="/dashboard"
+        element={renderPanelPage(
+          <DashboardPage
+            refreshKey={refreshKey}
+            onApiStatusChange={setApiConnected}
+            onLoadingChange={setIsRefreshing}
+          />,
+        )}
+      />
+      <Route path="/monitores" element={renderPanelPage(<MonitorsPage />)} />
+      <Route path="/historico" element={renderPanelPage(<HistoryPage />)} />
+      <Route path="/alertas" element={renderPanelPage(<AlertsPage />)} />
+      <Route path="/destinatarios" element={renderPanelPage(<RecipientsPage />)} />
+      <Route path="*" element={renderPanelPage(<NotFoundPage />)} />
+    </Routes>
+  );
 }
 
-export default App
+export default App;

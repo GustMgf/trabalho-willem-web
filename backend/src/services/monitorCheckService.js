@@ -1,4 +1,5 @@
 const db = require("../database/db");
+const emailAlertService = require("./emailAlertService");
 
 const CHECK_TIMEOUT_MS = 10000;
 
@@ -41,7 +42,7 @@ async function fetchMonitorUrl(url) {
 }
 
 async function checkMonitor(monitor) {
-  const checkedAt = new Date();
+  const previousStatus = monitor.current_status;
   const checkResult = await fetchMonitorUrl(monitor.url);
   const client = await db.connect();
 
@@ -54,16 +55,15 @@ async function checkMonitor(monitor) {
         current_status = $1,
         last_status_code = $2,
         last_response_time_ms = $3,
-        last_checked_at = $4,
-        last_error = $5,
+        last_checked_at = NOW(),
+        last_error = $4,
         updated_at = NOW()
-      WHERE id = $6
+      WHERE id = $5
       RETURNING *`,
       [
         checkResult.status,
         checkResult.statusCode,
         checkResult.responseTimeMs,
-        checkedAt,
         checkResult.errorMessage,
         monitor.id,
       ],
@@ -75,10 +75,9 @@ async function checkMonitor(monitor) {
         status,
         status_code,
         response_time_ms,
-        error_message,
-        checked_at
+        error_message
       )
-      VALUES ($1, $2, $3, $4, $5, $6)
+      VALUES ($1, $2, $3, $4, $5)
       RETURNING *`,
       [
         monitor.id,
@@ -86,24 +85,38 @@ async function checkMonitor(monitor) {
         checkResult.statusCode,
         checkResult.responseTimeMs,
         checkResult.errorMessage,
-        checkedAt,
       ],
     );
 
     await client.query("COMMIT");
 
+    const updatedMonitor = updatedMonitorResult.rows[0];
+    const event = eventResult.rows[0];
+    const result = {
+      monitorId: monitor.id,
+      url: monitor.url,
+      status: checkResult.status,
+      statusCode: checkResult.statusCode,
+      responseTimeMs: checkResult.responseTimeMs,
+      errorMessage: checkResult.errorMessage,
+      checkedAt: event.checked_at,
+    };
+
+    try {
+      await emailAlertService.sendStatusChangeAlerts({
+        previousStatus,
+        monitor: updatedMonitor,
+        event,
+        checkResult: result,
+      });
+    } catch (error) {
+      console.error("Erro ao processar alertas por e-mail:", error);
+    }
+
     return {
-      monitor: updatedMonitorResult.rows[0],
-      event: eventResult.rows[0],
-      result: {
-        monitorId: monitor.id,
-        url: monitor.url,
-        status: checkResult.status,
-        statusCode: checkResult.statusCode,
-        responseTimeMs: checkResult.responseTimeMs,
-        errorMessage: checkResult.errorMessage,
-        checkedAt,
-      },
+      monitor: updatedMonitor,
+      event,
+      result,
     };
   } catch (error) {
     await client.query("ROLLBACK");

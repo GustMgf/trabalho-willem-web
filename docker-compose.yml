@@ -26,5 +26,44 @@ services:
       - "1025:1025"
       - "8025:8025"
 
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: monitorflow-backend
+    restart: unless-stopped
+    environment:
+      PORT: 3001
+      FRONTEND_URL: http://localhost:5173
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: monitorflow_db
+      DB_USER: monitorflow_user
+      DB_PASSWORD: monitorflow_password
+      MAIL_HOST: mailhog
+      MAIL_PORT: 1025
+      MAIL_FROM: alertas@monitorflow.local
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailhog:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: monitorflow-frontend
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:3001/api
+    ports:
+      - "5173:5173"
+    depends_on:
+      backend:
+        condition: service_started
+
 volumes:
   postgres_data:

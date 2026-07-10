@@ -39,8 +39,9 @@ async function listMonitorEvents(request, response) {
   }
 
   try {
-    const monitorResult = await db.query("SELECT id FROM monitors WHERE id = $1", [
+    const monitorResult = await db.query("SELECT id FROM monitors WHERE id = $1 AND user_id = $2", [
       monitorId,
+      request.user.id,
     ]);
 
     if (monitorResult.rows.length === 0) {
@@ -81,8 +82,8 @@ async function listMonitorEvents(request, response) {
 
 async function listEvents(request, response) {
   const { monitorId, status, limit: limitParam } = request.query;
-  const filters = [];
-  const values = [];
+  const filters = ["m.user_id = $1"];
+  const values = [request.user.id];
   const limit = parseLimit(limitParam);
 
   if (!limit) {
@@ -120,7 +121,7 @@ async function listEvents(request, response) {
 
   values.push(limit);
 
-  const whereClause = filters.length > 0 ? `WHERE ${filters.join(" AND ")}` : "";
+  const whereClause = `WHERE ${filters.join(" AND ")}`;
 
   try {
     const eventsResult = await db.query(
